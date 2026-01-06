@@ -1,0 +1,108 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.0.1'
+	id 'io.spring.dependency-management' version '1.1.7'
+	id 'jacoco' // 1. Add the JaCoCo plugin
+}
+
+group = 'com.shopping.platform.products'
+version = '0.0.1-SNAPSHOT'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+// 2. Configure JaCoCo version
+jacoco {
+	toolVersion = "0.8.12"
+}
+
+dependencies {
+	// Standard configuration for local development support
+	developmentOnly 'org.springframework.boot:spring-boot-docker-compose'
+
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-cache'
+	// Redis Starter
+	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.1'
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+	implementation 'org.springframework.security:spring-security-oauth2-jose'
+	implementation 'org.springframework.boot:spring-boot-starter-web'
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+
+	compileOnly 'org.projectlombok:lombok'
+	annotationProcessor 'org.projectlombok:lombok'
+	runtimeOnly 'org.postgresql:postgresql'
+	testCompileOnly 'org.projectlombok:lombok'
+	testAnnotationProcessor 'org.projectlombok:lombok'
+
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testImplementation 'org.springframework.security:spring-security-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	// 1. Core Testcontainers (Required for DockerImageName)
+	testImplementation 'org.testcontainers:testcontainers:1.20.4'
+
+	// 2. JUnit 5 Bridge (REQUIRED for @Container and @Testcontainers)
+	testImplementation 'org.testcontainers:junit-jupiter:1.20.4'
+
+	testImplementation 'com.h2database:h2'
+
+	// 3. Security constraints we added earlier
+	constraints {
+		testImplementation('org.apache.commons:commons-compress:1.26.1')
+	}
+
+	// Force the fix for CVE-2024-25710 and CVE-2024-26308
+	constraints {
+		testImplementation('org.apache.commons:commons-compress:1.26.1') {
+			because 'Fixes security vulnerabilities in older versions used by Testcontainers'
+		}
+	}
+}
+
+// 3. Link testing to report generation
+tasks.named('test') {
+	useJUnitPlatform()
+	finalizedBy jacocoTestReport // Generate report automatically after tests finish
+}
+
+// 4. Customize the coverage report
+jacocoTestReport {
+	dependsOn test
+	reports {
+		xml.required = true
+		html.required = true // This creates the viewable webpage
+	}
+
+	// Exclude noise (generated code, configs, DTOs) from coverage metrics
+	afterEvaluate {
+		classDirectories.setFrom(files(classDirectories.files.collect {
+			fileTree(dir: it, exclude: [
+					"com/shopping/platform/products/config/**",
+					"com/shopping/platform/products/domain/model/**", // Entities often don't need logic coverage
+					"**/*Application*", // Main class
+					"**/*DTO*"
+			])
+		}))
+	}
+}
+
+// 5. Enforce a quality gate (Optional: Fails build if coverage < 80%)
+jacocoTestCoverageVerification {
+	violationRules {
+		rule {
+			limit {
+				minimum = 0.80
+			}
+		}
+	}
+}

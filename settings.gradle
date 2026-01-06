@@ -1,0 +1,8 @@
+rootProject.name = "shopping-platform"
+
+include("libs")
+include("order-service")
+include("products-service")
+include("inventory-service")
+include("category-service")
+include("user-service")
